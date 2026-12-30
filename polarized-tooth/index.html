@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tooth in polarized light</title>
+<meta name="description" content="An interactive simulation of human tooth ground sections between crossed polarizers. Rotate the stage, change the thickness, zoom from whole tooth to dentinal tubules.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#f1ede6;--mute:#aaa49a;--line:#34312e;--hot:#ff5c9e;--pane:#100f0ff4}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#030303;color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:44px}
+:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+#gl{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;display:block}
+#lab{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+#lab text{font-size:13px;font-weight:500;fill:#fff;paint-order:stroke;stroke:#000;stroke-width:4px;stroke-linejoin:round}
+#lab line{stroke:#fff;stroke-opacity:.6;stroke-width:1}#lab circle{fill:#fff;stroke:#000}
+header{position:fixed;top:0;left:0;right:0;padding:10px 16px 0;display:flex;flex-wrap:wrap;gap:2px 20px;align-items:center;pointer-events:none}
+header>*{pointer-events:auto}header{background:linear-gradient(#000d,#0009 65%,#0000);padding-bottom:16px}
+h1{font-size:18px;font-weight:600;margin:0;line-height:1.3}
+#spec{display:flex;gap:18px}
+#spec button{color:var(--mute);padding:0;font-size:15px;border-bottom:2px solid transparent}
+#spec button[aria-pressed=true]{color:var(--ink);border-color:var(--hot)}
+#wait{position:fixed;inset:0;display:grid;place-items:center;color:var(--mute);pointer-events:none;padding:24px;text-align:center}
+</style>
+<canvas id="gl" aria-label="Polarizing microscope view of a tooth section. Drag to pan, pinch or scroll to zoom"></canvas>
+<svg id="lab" aria-hidden="true"></svg>
+<div id="wait">Grinding the section</div>
+<header id="top"><h1>Tooth in polarized light</h1><nav id="spec" aria-label="Specimen"></nav></header>
+<style>
+#dock{position:fixed;left:0;right:0;bottom:0;padding:0 12px max(10px,env(safe-area-inset-bottom));display:grid;gap:8px;pointer-events:none}
+#dock>*{pointer-events:auto}
+#card,#panel,#list{background:var(--pane);border-radius:14px}
+#card{padding:12px 14px;position:relative}
+#card h2{font-size:17px;margin:0 40px 2px 0;font-weight:600}#card h2 small{font-weight:400;color:var(--mute);font-size:13px;margin-left:6px}
+#card p{margin:0;font-size:15px;line-height:1.5}#num{color:var(--mute);font-size:14px!important;margin-top:4px!important;font-variant-numeric:tabular-nums}
+#x{position:absolute;right:2px;top:2px;width:44px;font-size:20px}
+#panel{padding:6px 12px 8px}
+#mode{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+#mode button{font-size:15px;border-radius:9px;padding:0 2px;color:var(--mute)}
+#mode button[aria-pressed=true]{background:var(--ink);color:#111;font-weight:600}
+.row{display:grid;grid-template-columns:84px minmax(0,1fr) 62px;align-items:center;gap:10px;font-size:14px}
+.row output{text-align:right;font-variant-numeric:tabular-nums}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:40px;background:none;margin:0;cursor:pointer}
+input::-webkit-slider-runnable-track{height:3px;background:#5a544e;border-radius:2px}
+input::-moz-range-track{height:3px;background:#5a544e;border-radius:2px}
+input::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-10px;border-radius:50%;background:var(--ink);border:0}
+input::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:var(--ink);border:0}
+#strip{position:relative;margin:4px 0 6px}#strip canvas{display:block;width:100%;height:20px;border-radius:5px}
+#mk{position:absolute;top:-4px;height:28px;width:3px;margin-left:-1px;background:#fff;box-shadow:0 0 0 1.5px #000}
+.note{margin:0 0 6px;font-size:13px;line-height:1.4;color:var(--mute)}
+.cap{display:flex;justify-content:space-between;color:var(--mute);font-size:13px;margin-top:3px}
+#act{display:flex;gap:4px;justify-content:space-between}
+#act button{font-size:14px;padding:0 6px;color:var(--mute)}
+#act button[aria-pressed=true]{color:var(--ink);text-decoration:underline;text-decoration-color:var(--hot);text-decoration-thickness:2px;text-underline-offset:6px}
+#list{max-height:46vh;overflow:auto;padding:4px 14px}
+#list button{display:block;width:100%;text-align:left;border-bottom:1px solid var(--line);padding:6px 0;font-size:15px}
+#list button:last-child{border:0}#list small{color:var(--mute);margin-left:8px;font-size:13px}
+#back{position:fixed;right:14px;bottom:max(14px,env(safe-area-inset-bottom));background:var(--pane);border-radius:22px;padding:0 16px;font-size:14px;color:var(--mute)}
+@media(min-width:900px){#dock{left:auto;right:20px;bottom:20px;width:370px;padding:0}#panel{padding:12px 16px}}
+</style>
+<div id="dock">
+<div id="list" hidden></div>
+<section id="card" hidden aria-live="polite"><button id="x" aria-label="Close description">×</button><h2 id="cn"></h2><p id="ct"></p><p id="num"></p></section>
+<section id="panel" aria-label="Microscope controls">
+<div id="mode"></div>
+<label class="row" id="r1"><span>Stage</span><input id="stage" type="range" min="0" max="180" step="0.5"><output id="o1"></output></label>
+<div id="more" hidden>
+<label class="row"><span>Polarizers</span><input id="cross" type="range" min="0" max="90" step="1"><output id="o2"></output></label>
+<label class="row"><span>Thickness</span><input id="thick" type="range" min="30" max="450" step="5"><output id="o3"></output></label>
+<div id="strip"><canvas width="512" height="1"></canvas><i id="mk" hidden></i><div class="cap"><span>0 nm</span><span id="mt">Tap tissue to place it</span><span>1,800</span></div></div>
+<p class="note">A simulation drawn entirely by code. Colours are computed from a model; the Δn values are illustrative, not measurements.</p>
+</div>
+<div id="act"><button id="bAuto">Rotate</button><button id="bLab">Labels</button><button id="bList">Structures</button><button id="bMore">Adjust</button><button id="bFit">Fit</button><button id="bHide">Hide</button></div>
+</section></div>
+<button id="back" hidden>Show controls</button>
+
+<script id="fsBake" type="x">#version 300 es
+precision highp float;precision highp sampler2D;
+in vec2 v;layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;
+uniform vec2 uC,uS,uRoot;uniform vec4 uB,uCr;uniform float uPx,uL,uHs,uClosed;
+uniform sampler2D tA,tB,tC,tN;
+const float PI=3.14159265;
+vec4 N(vec2 p){vec2 i=floor(p),f=p-i;f=f*f*(3.-2.*f);return texture(tN,(i+f+.5)/512.);}
+float fbm(vec2 p){return N(p).x*.5+N(p*2.03+7.1).y*.27+N(p*4.1+3.7).z*.15+N(p*8.3+1.3).w*.08;}
+// cellular noise: x = distance to nearest seed, yzw = that cell's random values
+vec4 cel(vec2 p){ivec2 i=ivec2(floor(p));vec2 f=fract(p);float m=9.;vec3 id=vec3(0);
+ for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec4 r=texelFetch(tN,(i+ivec2(x,y))&511,0);vec2 d=vec2(x,y)+r.xy-f;float q=dot(d,d);if(q<m){m=q;id=vec3(r.zw,fract(r.x*7.+r.y*3.));}}
+ return vec4(sqrt(m),id);}
+vec2 uvw(vec2 p){return (p-uB.xy)/uB.zw;}
+// smooth cubic B-spline lookup so contours stay curved at high zoom
+vec4 cub(sampler2D t,vec2 u){vec2 z=vec2(textureSize(t,0)),p=u*z-.5,i=floor(p),f=p-i;
+ vec2 f2=f*f,f3=f2*f,w0=(1.-3.*f+3.*f2-f3)/6.,w1=(4.-6.*f2+3.*f3)/6.,w3=f3/6.,w2=1.-w0-w1-w3;
+ vec2 a=w0+w1,b=w2+w3,p0=(i-.5+w1/a)/z,p1=(i+1.5+w3/b)/z;
+ return mix(mix(texture(t,p0),texture(t,vec2(p1.x,p0.y)),b.x),mix(texture(t,vec2(p0.x,p1.y)),texture(t,p1),b.x),b.y);}
+vec4 fieldB(vec2 u){ivec2 z=textureSize(tB,0);vec2 p=u*vec2(z)-.5,f=fract(p);ivec2 i=ivec2(floor(p));
+ #define F(a,b) texelFetch(tB,clamp(i+ivec2(a,b),ivec2(0),z-1),0)
+ vec4 a=F(0,0),b=F(1,0),c=F(0,1),d=F(1,1);
+ if(uClosed>.5){b.y-=uL*round((b.y-a.y)/uL);c.y-=uL*round((c.y-a.y)/uL);d.y-=uL*round((d.y-a.y)/uL);}
+ return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);}
+// line integral convolution: noise smeared along rods / tubules
+float trace(vec2 p,float w,bool en,mat2 R,float mf){float s=0.,q=0.;
+ for(int k=0;k<2;k++){vec2 x=p;float g=k==0?1.:-1.;
+  for(int i=0;i<12;i++){vec4 c=texture(tC,uvw(x));vec2 d=R*(en?c.xy:c.zw);x+=g*d*w*.75;
+   float h=1.-float(i)/13.;s+=h*mix(N(x/w).x,N(x/w*.5+31.).y,mf);q+=h;}}
+ return clamp((s/q-.5)*mix(2.6,3.6,smoothstep(.0016,.0005,uPx))+.5,0.,1.);}
+float fib(vec2 p,float mn,bool en,mat2 R){float l=log2(max(uPx*2.2,mn)),k=floor(l);return trace(p,exp2(k),en,R,l-k);}
+float ln(float x,float w){float g=max(w,uPx*.8);return exp(-x*x/(g*g))*min(1.,w/g+.25);}
+float l0(vec2 p){return fbm(p*22.);}
+void main(){
+ vec2 p=uC+(v*2.-1.)*uS,u=uvw(p);
+ o0=vec4(0);o1=vec4(0);
+ if(any(lessThan(u,vec2(.004)))||any(greaterThan(u,vec2(.996))))return;
+ vec4 A=cub(tA,u);if(A.x>.15){vec4 k=cel(p*.9);float e=.012+.03*k.z*k.z;float q=smoothstep(e,e*.5,k.x/.9)*step(.80,k.y);o0=vec4(cos(k.w*6.),sin(k.w*6.),.4,1.)*vec4(1.6*q,1.6*q,1.,q);o1=vec4(vec3(.25)*q,0.);return;}
+ vec4 B=fieldB(u),C=texture(tC,u);
+ float rough=(fbm(p*5.)-.5)*.10+(fbm(p*28.)-.5)*.03;
+ float dO=A.x+rough,dD=A.y+(fbm(p*16.)-.5)*.045,dP=A.z+(fbm(p*7.)-.5)*.13,dR=A.w+(fbm(p*9.)-.5)*.03;
+ float cov=smoothstep(uPx,-uPx,dO);if(cov<=0.)return;
+ float gs=max(.02,uPx*2.2),fg=mix(1.,.55,smoothstep(.004,.03,uPx));vec4 g=N(p/gs),g2=N(p/gs/2.7+11.),lo=N(p*.55+3.),lo2=N(p*1.5+9.);
+ float yr=clamp((uRoot.x-p.y)/(uRoot.x-uRoot.y),0.,1.);
+ vec2 ax;float R,D,h=0.;vec3 al;mat2 I=mat2(1);
+ bool inP=dP<0.,inD=dD<0.||(uClosed<.5&&A.w>-.22&&A.y<.04);
+ if(inP){ // empty pulp space with dried remnants at the wall
+  float w=smoothstep(.30,.0,-dP)*smoothstep(.56,.80,fbm(p*3.+5.));
+  float an=fbm(p*4.)*9.;R=.55*w*(.5+l0(p));ax=vec2(cos(an),sin(an));D=.05+1.2*w;al=mix(vec3(.045,.02,.012),vec3(.36,.17,.09),w+.1*lo2.x);cov*=1.;h=-.4;
+ }else if(!inD){ // ---- enamel
+  float ue=clamp(B.x,0.,1.),cut=.38+.42*(N(vec2(B.y*2.1,3.5)).x-.25),am=(1.-smoothstep(cut-.05,cut+.22,ue+.10*(lo2.w-.5)))*smoothstep(0.,.08,ue);
+  am*=.25+1.1*smoothstep(.35,.7,N(p*.8+15.).z);float ph=2.*PI*(B.y/uHs+(N(p*1.3).x-.5)*2.2+(N(p*3.1+5.).z-.5)*.8+ue*1.3),b=sin(ph);
+  float rot=.30*b*am+(lo2.x-.5)*.35;mat2 M=mat2(cos(rot),sin(rot),-sin(rot),cos(rot));
+  float l=fib(p,.0045,true,M),l2=trace(p,max(.05,uPx*7.),true,M,0.);
+  float T=max(dD,0.)+.30*B.z+.05*(lo2.y-.5);
+  float ret=smoothstep(.60,.80,N(vec2(T*9.,.5)).x)*.8+.35*(.5+.5*sin(T*2.*PI/.035))*smoothstep(.016,.004,uPx);
+  ret*=smoothstep(.1,.4,ue);
+  float tuft=smoothstep(.58,.8,N(vec2(B.y*7.,ue*2.2)).x)*smoothstep(.34,.0,ue)*(.4+.6*l);
+  float spin=smoothstep(.74,.86,N(vec2(B.y*26.,ue*1.5+4.)).y)*smoothstep(.12,.02,ue)*smoothstep(2.5,.5,B.z);
+  float cel=floor(B.y/1.35),hh=fract(sin(cel*91.7)*4375.5);
+  float cx=B.y-(cel+.25+.5*hh)*1.35+(fbm(p*4.)-.5)*.35;
+  float ck=hh>.35?ln(cx,.008)*smoothstep(.05+.55*fract(hh*7.),.3+.55*fract(hh*7.),ue):0.;
+  ax=normalize(M*C.xy+vec2(1e-5));
+  float ga=((g.x-.5)*.34+(l-.5)*.45+(l2-.5)*.4)*fg;ax=mat2(cos(ga),sin(ga),-sin(ga),cos(ga))*ax;
+  ax=vec2(-ax.y,ax.x);
+  float zT=max(dD,0.)+.36*B.z+.10*(lo.y-.5),zs=B.y*.16;
+  float zone=N(vec2(zT*1.55+4.,zs)).x*.62+N(vec2(zT*3.7,zs*2.+9.)).y*.26+N(p*.9+8.).z*.12;
+  R=.75+4.3*smoothstep(.16,.86,zone);R*=mix(.78,1.12,smoothstep(.1,.8,ue));
+  R*=1.+.24*b*am+.42*(l2-.5)+fg*(.24*(l-.5)+.16*(g.y-.5)+.08*(g2.x-.5))-.20*ret-.5*tuft-.4*spin;
+  R*=smoothstep(-.02,.10,-dO)*.6+.4;
+  float dj0=exp(-max(dD,0.)/.05)*(.25+1.5*fbm(p*34.));
+  R*=1.-.45*min(dj0,1.);D=.20+.85*am*smoothstep(-.1,-.9,b)*(.6+.5*l2)+3.0*dj0+.35*ret+.9*tuft+1.3*spin+1.6*ck+.42*(1.-l)*mix(1.,.5,smoothstep(.004,.02,uPx));
+  al=mix(vec3(.60,.61,.58),vec3(.70,.74,.76),ue)*(1.+.13*b*am-.12*ret+.10*(l-.5))*(1.-.35*tuft-.6*ck);
+  al=mix(al,vec3(.86,.80,.66),.45*(1.-smoothstep(0.,.35,ue)));
+  h=.05*l+.08*ck;
+ }else{
+  float tc=uClosed>.5?0.:mix(.05,.62,pow(yr,1.6))*(.8+.5*lo.x);
+  float dep=-dR; // depth below root surface
+  if(uClosed<.5&&dep<tc&&A.w<.05){ // ---- cementum
+   vec2 e=vec2(.06,0.);vec2 n=normalize(vec2(texture(tA,uvw(p+e.xy)).w-texture(tA,uvw(p-e.xy)).w,texture(tA,uvw(p+e.yx)).w-texture(tA,uvw(p-e.yx)).w)+1e-5);
+   float lam=sin(2.*PI*(dep/.055+.6*lo2.x)),cell=smoothstep(.12,.3,tc);
+   vec2 q=vec2(dot(p,n),dot(p,vec2(-n.y,n.x)));vec4 gr=cel(p/max(.0085,uPx*1.7)+N(p/.02).xy*.8),c=cel(p*15.);
+   float lac=smoothstep(.24,.12,c.x+.12*(g2.y-.5))*step(.45,c.y)*cell;
+   float ga=(gr.y-.5)*(.7+1.0*cell)+(g.x-.5)*.6+(g2.x-.5)*.3+(lo2.x-.5)*.8+.3*lam;
+   ax=mat2(cos(ga),sin(ga),-sin(ga),cos(ga))*n;
+   R=(1.35+1.0*cell*smoothstep(.45,.8,lo2.y))*(1.+.50*(gr.z-.5)+.15*(g2.y-.5)+.16*lam);
+   D=.75+.8*cell*(fbm(p*6.)-.1)+.14*lam+1.3*lac+.5*(1.-g.z)*cell;
+   al=vec3(.74,.62,.42)*(1.+.07*lam+.18*(g2.z-.5))*(1.-.5*lac);h=.05*g.z;
+  }else{ // ---- dentin
+   float ud=clamp(B.w,0.,1.),dj=uClosed>.5?-dD:min(-dD,1e3),l=fib(p,.0032,false,I),l2=trace(p,max(.035,uPx*5.),false,I,0.),l3=trace(p,max(.16,uPx*14.),false,I,0.);
+   vec2 t=normalize(C.zw+vec2(1e-5));
+   float crown=uClosed>.5?1.:1.-smoothstep(uRoot.x+.9,uRoot.x-3.2,p.y+(lo.y-.5)*3.);
+   float T=dj+.22*max(-p.y,0.)*(1.-uClosed);
+   float ow=N(vec2(T*3.2,.5)).z*.6+N(vec2(T*11.,2.5)).x*.4,eb=.5+.5*sin(T*2.*PI/.028);eb=mix(.5,eb,smoothstep(.012,.003,uPx));
+   float ig=crown*smoothstep(.06,.16,dj)*smoothstep(.55,.25,dj)*smoothstep(.62,.68,cel(p*11.+.5*N(p*9.).xy).x)*smoothstep(.36,.56,N(p*2.2+20.).x);
+   float tom=uClosed>.5?0.:smoothstep(.0,.03,dep-tc)*smoothstep(.13,.04,dep-tc)*smoothstep(.42,.25,cel(p/max(.022,uPx*2.)).x+.25*(g2.z-.5));
+   float tz=smoothstep(.0016,.0005,uPx),tb=smoothstep(.30,.17,l)*tz;
+   float br=0.;if(tz>0.){float a1=.95,a2=-.95;
+    float e1=trace(p,.0024,false,mat2(cos(a1),sin(a1),-sin(a1),cos(a1)),0.),e2=trace(p+3.3,.0024,false,mat2(cos(a2),sin(a2),-sin(a2),cos(a2)),0.);
+    vec4 bm=N(p/.016);br=max(exp(-pow((e1-.5)/.055,2.))*smoothstep(.55,.72,bm.x),exp(-pow((e2-.5)/.055,2.))*smoothstep(.55,.72,bm.y))*tz*smoothstep(.1,.7,ud);}
+   float sec=ln(dP-.42-.15*lo.x,.02),pre=smoothstep(.05,.02,dP);
+   float ga=(l-.5)*.22+(l3-.5)*.42+(g.x-.5)*mix(.14,.08,crown);
+   t=mat2(cos(ga),sin(ga),-sin(ga),cos(ga))*t;ax=vec2(-t.y,t.x);
+   // crown: silky first-order greys with a strained zone beneath the occlusal DEJ
+   float hot=exp(-pow((dj-.95)/.62,2.))*smoothstep(.40,.72,N(p*.42+vec2(1.7,8.2)).x+.18*lo2.x);
+   float Rc=.50+.48*l3+.24*(ow-.5)+3.1*hot*(.75+.5*l3)*smoothstep(uRoot.x-.5,uRoot.x+2.5,p.y+uClosed*99.);
+   // root: fringes run parallel to the surface
+   float x=ud+(lo2.z-.5)*.10+(ow-.5)*.06,pr=exp(-pow((x-.72)/.30,2.));
+   float Rr=.55+(3.4+3.6*fbm(p*.5+6.))*pr*(1.+.10*(l2-.5)+.16*(ow-.5));
+   R=mix(Rr,Rc,crown);
+   R*=1.+.22*(l-.5)+.16*(l2-.5)+mix(.09,.06,crown)*(g.y-.5)+.05*(eb-.5)-.55*ig-.7*pre-.4*tom;
+   D=mix(.55,.98,crown)+.30*(1.-l)+.35*(.5-l2)+.25*(ow-.5)+.9*ig+1.5*tom+.5*sec+1.3*exp(dD/.018)*fbm(p*40.)*crown+.5*(uClosed>.5?0.:ln(dep-tc,.012))-.25*smoothstep(.75,1.,yr);
+   al=mix(vec3(.80,.60,.36),vec3(.87,.76,.55),smoothstep(0.,.9,ud))*(1.+.16*(l2-.5)+.12*(l-.5)+.10*(ow-.5))*(1.-.3*ig-.3*tom-.12*sec);
+   al*=mix(1.,.93,1.-crown);h=.03*l;
+   D+=.8*smoothstep(.10,.0,dP)+2.2*tb+1.5*br;R*=1.-.35*tb;
+  }
+ }
+ if(!inP&&uCr.x<90.){ // drying crack from sectioning
+  vec2 a=uCr.xy,b=uCr.zw-a;float t=dot(p-a,b)/dot(b,b);vec2 q=p-a-b*t;float s=dot(q,normalize(vec2(-b.y,b.x)))+(fbm(p*1.6+4.)-.5)*.9*smoothstep(-.1,.4,t)+(fbm(p*9.)-.5)*.12;
+  float k=ln(s,.022)*smoothstep(-.02,.03,t)*smoothstep(1.02,.9,t),e=ln(abs(s)-.05,.03)*smoothstep(0.,.1,t)*smoothstep(1.,.8,t);
+  D+=2.6*k;R*=1.+.6*e;al*=1.-.6*k;h-=.2*k;}
+ vec2 c2=vec2(ax.x*ax.x-ax.y*ax.y,2.*ax.x*ax.y);
+ o0=vec4(c2*max(R,.0),max(D,.03),cov);o1=vec4(al,h);
+}</script>
+<script id="fsPol" type="x">#version 300 es
+precision highp float;precision highp sampler2D;
+in vec2 v;out vec4 o;
+uniform sampler2D t0,t1;uniform float uP,uA,uD,uTime;uniform int uM;uniform vec3 uW[16];uniform float uLam[16];
+float hs(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+vec3 ret(vec3 s,vec2 a,float d){float c=cos(d),n=sin(d);vec3 k=vec3(a,0.);return s*c+cross(k,s)*n+k*dot(k,s)*(1.-c);}
+void main(){
+ vec4 a=texture(t0,v),b=texture(t1,v);float R=length(a.xy);vec2 ax=R>1e-4?a.xy/R:vec2(1,0);
+ vec2 P=vec2(cos(2.*uP),sin(2.*uP)),A=vec2(cos(2.*uA),sin(2.*uA));
+ vec3 T=mix(vec3(1),exp(-a.z*uD/200.*vec3(.52,.82,1.22)),a.w),c=vec3(0);
+ if(uM==2){ // reflected light: polished slab on black, soft box glare removed by crossing
+  vec3 al=mix(vec3(.004),b.rgb,a.w);float g=pow(.5+.5*dot(P,A),1.);
+  vec2 gr=vec2(dFdx(b.a),dFdy(b.a));vec2 q=v*2.-1.;
+  float box=smoothstep(.55,.0,abs(q.x*.8+q.y*.6-.15+gr.x*3.))+.6*smoothstep(.25,.0,abs(q.x*.8+q.y*.6+.75+gr.y*3.));
+  float lit=.86+.16*(q.y*.5-q.x*.3);
+  c=al*al*1.05*lit*mix(1.,.86,a.w)+a.w*g*(.10+.75*box)*vec3(.95,.98,1.);
+ }else if(uM==3){ c=T*T*vec3(1.,.97,.90)*mix(1.,.96,a.w); }
+ else{
+  for(int i=0;i<16;i++){vec3 s=vec3(P,0.);float L=uLam[i];
+   if(a.w>0.)s=ret(s,ax,6.2831853*R*uD/L);
+   if(uM==1)s=ret(s,vec2(-P.y,P.x),6.2831853*551./L);
+   c+=uW[i]*(.5+.5*dot(s.xy,A));}
+  c=max(c,0.);float dep=.03*a.w*min(1.,R*2.);c=mix(c,vec3(.5),dep)*T+.0007;
+  c*=uM==0?1.75:1.15;
+ }
+ c=max(c,0.);float m=max(c.r,max(c.g,c.b));if(m>.72){float k=.72+.28*(1.-exp(-(m-.72)/.28));c*=k/m;}
+ c=mix(12.92*c,1.055*pow(max(c,1e-5),vec3(1./2.4))-.055,step(.0031308,c));
+ o=vec4(c+(hs(gl_FragCoord.xy)-.5)/190.,1.);
+}</script>
+<script>
+{
+const $=i=>document.getElementById(i),TAU=Math.PI*2,cv=$('gl'),svg=$('lab');
+/* ---------- specimens, in mm ---------- */
+const SP={
+molar:{n:'Molar',box:[-7,-23.2,7,1.2],
+ crown:[[-4.55,-7.2],[-5,-6],[-5.42,-4.4],[-5.36,-2.9],[-4.85,-1.3],[-4,-.3],[-3.25,0],[-2.4,-.5],[-1.75,-.85],[-1.3,-1.35],[-.6,-1.7],[-.22,-2.2],[-.04,-2.85],[.16,-2.15],[.6,-1.65],[1.2,-1.5],[1.75,-.95],[2.4,-.65],[3.05,-.3],[3.85,-.6],[4.7,-1.5],[5.2,-3],[5.12,-4.5],[4.7,-6],[4.3,-7.1]],
+ dej:[[-4.55,-7.2],[-4.62,-6],[-4.55,-4.6],[-4.3,-3.3],[-3.85,-2.3],[-3.25,-1.85],[-2.4,-2.3],[-1.2,-3.1],[0,-3.7],[1.1,-3.2],[2.1,-2.55],[3,-2.15],[3.65,-2.5],[4.1,-3.5],[4.35,-4.7],[4.38,-6],[4.3,-7.1]],
+ root:[[4.3,-7.1],[4.2,-8.6],[4.15,-10.5],[4.35,-13],[4.55,-15.5],[4.5,-18],[4,-20.1],[3.2,-20.8],[2.55,-20.2],[2.25,-18],[2.2,-15.6],[1.9,-13.2],[1.3,-11.6],[.3,-10.9],[-.6,-11.3],[-1.25,-12.6],[-1.6,-14.8],[-1.7,-17.2],[-1.75,-19.6],[-2.1,-21.4],[-2.85,-21.9],[-3.6,-21],[-4.4,-19],[-4.95,-16.2],[-5,-13.4],[-4.8,-10.8],[-4.62,-8.7],[-4.55,-7.2]],
+ pulp:[[-2.75,-22.6],[-2.78,-21.4],[-3.05,-19.4],[-3.42,-17],[-3.6,-14],[-3.5,-10.8],[-3.25,-8.4],[-3.2,-6.6],[-3.15,-5.2],[-2.95,-4.45],[-2.5,-5.2],[-1.4,-5.7],[0,-5.85],[1.3,-5.6],[2.2,-5.15],[2.6,-4.65],[2.8,-5.4],[2.85,-6.6],[2.9,-8.4],[3.12,-10.8],[3.42,-14],[3.52,-17],[3.44,-19.6],[3.4,-21.6],[3.15,-21.6],[3.2,-19.6],[3.2,-17],[2.95,-14],[2.45,-11],[1.8,-9.2],[1.1,-8.5],[0,-8.25],[-1.2,-8.5],[-2.1,-9.3],[-2.75,-11.2],[-3.1,-14],[-3.08,-17],[-2.8,-19.4],[-2.55,-21.4],[-2.52,-22.6]],
+ horn:[.31,.70],crack:[.05,-2.5,-.75,-6.1],pulpAt:[.4,-7],apex:[-2.68,-21.3],cem:.72},
+incisor:{n:'Incisor',box:[-5.4,-25,5.4,1.2],
+ crown:[[-3.1,-10.5],[-3.42,-9.2],[-3.38,-7.2],[-2.9,-5],[-1.95,-2.6],[-1.05,-.7],[-.65,-.08],[-.25,0],[.12,-.3],[.42,-1.2],[.62,-2.8],[.88,-4.6],[1.5,-6.4],[2.5,-8],[3.2,-9.2],[3.18,-10.3],[2.95,-10.9]],
+ dej:[[-3.1,-10.5],[-3.08,-9.2],[-2.78,-7.2],[-2.1,-5],[-1.28,-2.9],[-.52,-1.3],[-.02,-1.9],[.18,-3.2],[.45,-4.8],[1.05,-6.7],[2.05,-8.3],[2.75,-9.6],[2.95,-10.9]],
+ root:[[2.95,-10.9],[2.88,-12.5],[2.6,-15],[2.1,-18],[1.5,-20.8],[1,-22.7],[.4,-23.5],[-.25,-23.3],[-.9,-22],[-1.65,-19.5],[-2.3,-16.5],[-2.8,-13.5],[-3.05,-11.5],[-3.1,-10.5]],
+ pulp:[[.2,-24.3],[.12,-22.8],[-.02,-21.4],[-.15,-19],[-.4,-16],[-.8,-13],[-1.05,-10.8],[-1.08,-9.2],[-.98,-7.4],[-.76,-5.6],[-.48,-4.3],[-.15,-5.6],[.15,-7.4],[.52,-9.2],[.66,-10.8],[.55,-13],[.45,-16],[.36,-19],[.34,-21.4],[.4,-22.8],[.48,-24.3]],
+ horn:[.44],crack:[-2.6,-12.4,2.1,-13.6],pulpAt:[-.2,-10],apex:[.2,-22.9],cem:.42},
+cross:{n:'Crown, transverse',box:[-5.6,-5.9,5.6,5.9],closed:1,pulpAt:[0,0],crack:[.6,.9,2.9,3.6]}
+};
+{const ring=(a,b,k,n,ox=0,oy=0)=>Array.from({length:n},(_,i)=>{const t=i/n*TAU,r=1+k*Math.cos(3*t+.4)+.025*Math.cos(5*t);return[ox+a*r*Math.cos(t),oy+b*r*Math.sin(t)]});
+ const s=SP.cross;s.crown=ring(4.3,4.75,.035,24);s.dej=ring(3.25,3.7,.05,24);s.pulp=ring(.72,1.25,.05,16,.05,.1);s.root=null}
+const spline=(p,closed,m=7)=>{const o=[],n=p.length,g=i=>closed?p[(i+n)%n]:p[Math.max(0,Math.min(n-1,i))];
+ for(let i=0;i<(closed?n:n-1);i++)for(let j=0;j<m;j++){const t=j/m,a=g(i-1),b=g(i),c=g(i+1),d=g(i+2);
+  o.push([0,1].map(k=>.5*(2*b[k]+(c[k]-a[k])*t+(2*a[k]-5*b[k]+4*c[k]-d[k])*t*t+(3*b[k]-a[k]-3*c[k]+d[k])*t*t*t)))}
+ if(!closed)o.push(p[n-1]);return o};
+const arc=p=>{const a=[0];for(let i=1;i<p.length;i++)a.push(a[i-1]+Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]));return a};
+/* ---------- distance, growth potential and fibre direction fields ---------- */
+function build(s){
+ const [x0,y0,x1,y1]=s.box,h=.055,W=Math.round((x1-x0)/h),H=Math.round((y1-y0)/h),n=W*H,cl=!!s.closed;
+ const crown=spline(s.crown,cl),dej=spline(s.dej,cl),root=cl?[]:spline(s.root,false),pulp=spline(s.pulp,true,5);
+ const outer=cl?crown:crown.concat(root),dent=cl?dej:dej.concat(root);
+ const F=()=>new Float32Array(n),dO=F(),dD=F(),dP=F(),dR=F(),ue=F(),ud=F(),se=F(),ca=F(),ex=F(),ey=F(),dx=F(),dy=F();
+ const px=i=>x0+(i+.5)*h,py=j=>y0+(j+.5)*h;
+ const dist=(P,out,closed,sign)=>{const m=P.length,e=closed?m:m-1,ax=new Float64Array(e),ay=ax.slice(),bx=ax.slice(),by=ax.slice(),q=ax.slice();
+  for(let k=0;k<e;k++){const a=P[k],b=P[(k+1)%m];ax[k]=a[0];ay[k]=a[1];bx[k]=b[0]-a[0];by[k]=b[1]-a[1];q[k]=1/(bx[k]**2+by[k]**2+1e-12)}
+  for(let j=0,c=0;j<H;j++)for(let i=0;i<W;i++,c++){const X=px(i),Y=py(j);let d=1e9,f=false;
+   for(let k=0;k<e;k++){const u=X-ax[k],v=Y-ay[k];let t=(u*bx[k]+v*by[k])*q[k];t=t<0?0:t>1?1:t;const p=u-bx[k]*t,r=v-by[k]*t,z=p*p+r*r;if(z<d)d=z;
+    if(sign&&(v<0)!==(v-by[k]<0)&&u<bx[k]*v/by[k])f=!f}
+   d=Math.sqrt(d);out[c]=f?-d:d}};
+ dist(outer,dO,true,true);dist(dent,dD,true,true);dist(pulp,dP,true,true);
+ if(cl)dR.fill(9);else{dist(root,dR,false,false);for(let c=0;c<n;c++)dR[c]=-dR[c]}
+ const relax=(u,act)=>{const id=[];for(let j=1;j<H-1;j++)for(let i=1;i<W-1;i++)if(act[j*W+i])id.push(j*W+i);
+  const a=id.filter(c=>((c%W)+(c/W|0))&1),b=id.filter(c=>!(((c%W)+(c/W|0))&1));
+  for(let k=0;k<420;k++)for(const L of[a,b])for(let z=0;z<L.length;z++){const c=L[z];u[c]+=1.9*((u[c-1]+u[c+1]+u[c-W]+u[c+W])*.25-u[c])}};
+ const me=new Uint8Array(n),md=me.slice();
+ for(let c=0;c<n;c++){me[c]=dD[c]>0&&dO[c]<0;md[c]=dD[c]<0&&dP[c]>0;
+  ue[c]=me[c]?dD[c]/(dD[c]-dO[c]):dD[c]<=0?0:1;ud[c]=md[c]?dP[c]/(dP[c]-dD[c]):dP[c]<=0?0:1}
+ relax(ue,me);relax(ud,md);
+ const grad=(u,gx,gy,m)=>{for(let j=1;j<H-1;j++)for(let i=1;i<W-1;i++){const c=j*W+i;if(!m[c])continue;const a=u[c+1]-u[c-1],b=u[c+W]-u[c-W],l=Math.hypot(a,b)||1;gx[c]=a/l;gy[c]=b/l}};
+ grad(ue,ex,ey,me);grad(ud,dx,dy,md);
+ const spread=(m,fs,k,smooth)=>{let M=Uint8Array.from(m);for(let r=0;r<k+smooth;r++){const N=M.slice(),old=fs.map(f=>f.slice());
+   for(let j=1;j<H-1;j++)for(let i=1;i<W-1;i++){const c=j*W+i;if(r>=smooth?M[c]:!M[c])continue;let w=0;const s=fs.map(()=>0);
+    for(const o of[0,1,-1,W,-W,W+1,W-1,-W+1,-W-1])if(M[c+o]){w++;for(let q=0;q<fs.length;q++)s[q]+=old[q][c+o]}
+    if(w){for(let q=0;q<fs.length;q++)fs[q][c]=s[q]/w;N[c]=1}}M=N}return M};
+ spread(me,[ex,ey],10,3);spread(md,[dx,dy],10,4);
+ /* trace every enamel cell back to its foot on the DEJ */
+ const aj=arc(cl?dej.concat([dej[0]]):dej),L=aj[aj.length-1],hs=(s.horn||[]).map(t=>t*L);
+ for(let j=1;j<H-1;j++)for(let i=1;i<W-1;i++){const c=j*W+i;if(!me[c])continue;let X=i,Y=j;
+  for(let k=0;k<70;k++){const q=Math.round(Y)*W+Math.round(X);if(dD[q]<.02)break;X-=ex[q]*.8;Y-=ey[q]*.8}
+  X=x0+(X+.5)*h;Y=y0+(Y+.5)*h;let b=1e9,S=0;const m=dej.length;
+  for(let k=0;k<(cl?m:m-1);k++){const A=dej[k],B=dej[(k+1)%m],ux=B[0]-A[0],uy=B[1]-A[1],l=ux*ux+uy*uy,t=Math.max(0,Math.min(1,((X-A[0])*ux+(Y-A[1])*uy)/l)),d=(X-A[0]-ux*t)**2+(Y-A[1]-uy*t)**2;if(d<b){b=d;S=aj[k]+Math.sqrt(l)*t}}
+  se[c]=S;ca[c]=hs.length?Math.min(...hs.map(v=>Math.abs(v-S))):0}
+ if(!cl)spread(me,[se,ca],10,2);else spread(me,[se,ca],10,0);
+ /* primary S-curvature of the tubules, strongest in the crown */
+ const rt=cl?-99:(s.root[0][1]+s.root.at(-1)[1])/2,rb=cl?-100:Math.min(...s.root.map(p=>p[1]));
+ for(let j=0;j<H;j++)for(let i=0;i<W;i++){const c=j*W+i,k=cl?.12:.62*Math.max(.12,Math.min(1,(py(j)-rt+5)/6)),b=k*Math.sin(TAU*ud[c])*Math.abs(dx[c]);const X=dx[c],Y=dy[c]+b,l=Math.hypot(X,Y)||1;dx[c]=X/l;dy[c]=Y/l}
+ const pack=(...f)=>{const o=new Float32Array(n*4);for(let c=0;c<n;c++)for(let k=0;k<4;k++)o[c*4+k]=f[k][c];return o};
+ const get=(f,x,y)=>{const i=Math.max(0,Math.min(W-1,Math.floor((x-x0)/h))),j=Math.max(0,Math.min(H-1,Math.floor((y-y0)/h)));return f[j*W+i]};
+ const at=(P,t)=>{const a=arc(P),l=t*a.at(-1);let k=a.findIndex(v=>v>=l);if(k<1)return P[0];const f=(l-a[k-1])/(a[k]-a[k-1]);return[0,1].map(q=>P[k-1][q]+(P[k][q]-P[k-1][q])*f)};
+ const near=(P,p)=>P.reduce((a,b)=>Math.hypot(b[0]-p[0],b[1]-p[1])<Math.hypot(a[0]-p[0],a[1]-p[1])?b:a);
+ const mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+ return{s,W,H,L,cl,rt,rb,A:pack(dO,dD,dP,dR),B:pack(ue,se,ca,ud),C:pack(ex,ey,dx,dy),
+  q:(x,y)=>({dO:get(dO,x,y),dD:get(dD,x,y),dP:get(dP,x,y),dR:get(dR,x,y),ue:get(ue,x,y),ud:get(ud,x,y),ca:get(ca,x,y)}),
+  E:(t,u)=>{const p=at(dej,t);return mix(p,near(crown,p),u)},D:(t,u)=>{const p=at(dej,t);return mix(p,near(pulp,p),u)},
+  R:(t,d)=>{const p=at(root,t),g=[get(dO,p[0]+.2,p[1])-get(dO,p[0]-.2,p[1]),get(dO,p[0],p[1]+.2)-get(dO,p[0],p[1]-.2)],l=Math.hypot(...g)||1;return[p[0]-g[0]/l*d,p[1]-g[1]/l*d]}};
+}
+/* ---------- structures: position, half-width of the close-up in mm ---------- */
+const ST=[
+['Enamel','','Hydroxyapatite crystallites aligned along the rods give strong negative birefringence. Small changes in rod direction or thickness shift the colour.',g=>g.E(g.cl?.12:.36,.55),1.1],
+['Hunter-Schreger bands','','Light and dark bands produced by groups of enamel rods that bend in alternating directions. They are clearest in the inner two thirds of enamel, and swap brightness as the stage turns.',g=>g.E(g.cl?.3:.2,.35),.7],
+['Striae of Retzius','','Growth lines left by the rhythmic work of ameloblasts. In longitudinal section they climb obliquely outward and occlusally from the DEJ; in transverse section they look like tree rings.',g=>g.E(g.cl?.55:.86,.75),.55],
+['Enamel tufts','','Hypomineralized, grass-like tufts that reach from the DEJ into the inner third of enamel.',g=>g.E(g.cl?.75:.62,.12),.35],
+['Dentinoenamel junction','','The scalloped border between the two tissues. Crystal orientation changes abruptly here, so the colours break off.',g=>g.E(g.cl?.9:.12,0),.5],
+['Interglobular dentin','','Areas left where mineralizing globules failed to fuse completely, found just beneath mantle dentin.',g=>g.D(g.cl?.62:.76,.09),.4],
+['Dentinal tubules','','They run in an S-curve from the pulp to the DEJ. Collagen fibrils lie roughly at right angles to them, so dark extinction bands sweep across the fan as the stage turns.',g=>g.D(g.cl?.2:.25,.5),.11],
+['Secondary dentin','','Dentin laid down slowly on the pulpal side after root completion. Tubules bend where it meets primary dentin.',g=>g.D(g.cl?.4:.9,.88),.8],
+['Pulp chamber','','An empty space in a ground section. With no birefringence, it stays black between crossed polarizers.',g=>g.s.pulpAt,2.6],
+['Cementoenamel junction','','The cervical border where enamel thins out and cementum begins.',g=>g.cl?null:g.R(1,.05),.8],
+['Granular layer of Tomes','','A band of dark granules in root dentin just beneath the cementum.',g=>g.cl?null:g.R(.12,.2),.35],
+['Root dentin fringes','','Rainbow bands parallel to the root surface. Retardation rises and falls with depth, and equal values join up like contour lines.',g=>g.cl?null:g.R(g.s.cem===.72?.88:.72,.62),1.3],
+['Cementum','','Thin and acellular near the neck, thick and cellular toward the apex. Lamellae and interwoven fibres make it glitter like gold grains.',g=>g.cl?null:g.R(g.s.cem,.16),.6],
+['Apical foramen','','The opening of the pulp space at the root tip.',g=>g.s.apex,1.2]];
+/* shorter names for the on-image labels */
+const SHORT={'Hunter-Schreger bands':'HS bands','Dentinoenamel junction':'DEJ','Cementoenamel junction':'CEJ','Granular layer of Tomes':'Tomes layer','Root dentin fringes':'Root fringes','Interglobular dentin':'Interglobular'};
+const TI={e:['Enamel','',0],d:['Coronal dentin','',6],r:['Root dentin','',11],c:['Cementum','',12],p:['Pulp space','',8]};
+/* ---------- state ---------- */
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const S=Object.assign({sp:'molar',m:0,st:38,cr:90,d:200,auto:!still,lab:false,more:false},window.claude?.hot?.data||{});
+window.claude?.hot?.snapshot?.(()=>({...S}));
+const LAM=Array.from({length:16},(_,i)=>400+i*20),gs=(x,m,a,b)=>Math.exp(-.5*((x-m)/(x<m?a:b))**2);
+let WT=LAM.map(l=>{const X=1.056*gs(l,599.8,37.9,31)+.362*gs(l,442,16,26.7)-.065*gs(l,501.1,20.4,26.2),Y=.821*gs(l,568.8,46.9,40.5)+.286*gs(l,530.9,16.3,31.1),Z=1.217*gs(l,437,11.8,36)+.681*gs(l,459,26,13.8);
+ return[3.2406*X-1.5372*Y-.4986*Z,-.9689*X+1.8758*Y+.0415*Z,.0557*X-.204*Y+1.057*Z]});
+{const s=[0,1,2].map(k=>WT.reduce((a,w)=>a+w[k],0));WT=WT.map(w=>w.map((v,k)=>v/s[k]))}
+/* ---------- WebGL ---------- */
+const gl=cv.getContext('webgl2',{antialias:false,alpha:false,powerPreference:'high-performance'});
+if(!gl||!(gl.getExtension('EXT_color_buffer_float')||gl.getExtension('EXT_color_buffer_half_float'))){$('wait').textContent='This browser does not support WebGL2 floating-point rendering, so the section cannot be shown.'}
+else{
+cv.addEventListener('webglcontextlost',()=>{$('wait').hidden=false;$('wait').textContent='Graphics memory was released. Please reload the page.'});
+const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(o));return o};
+const prog=id=>{const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,`#version 300 es
+out vec2 v;void main(){v=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(v*2.-1.,0.,1.);}`));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,$(id).textContent));gl.linkProgram(p);
+ if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));const c={};return{p,u:n=>n in c?c[n]:c[n]=gl.getUniformLocation(p,n)}};
+const P1=prog('fsBake'),P2=prog('fsPol');gl.bindVertexArray(gl.createVertexArray());
+const tex=(w,h,f,ty,data,lin,wrap)=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,f,w,h,0,gl.RGBA,ty,data);
+ const F=lin?gl.LINEAR:gl.NEAREST,R=wrap?gl.REPEAT:gl.CLAMP_TO_EDGE;for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,F],[gl.TEXTURE_MAG_FILTER,F],[gl.TEXTURE_WRAP_S,R],[gl.TEXTURE_WRAP_T,R]])gl.texParameteri(gl.TEXTURE_2D,k,v);return t};
+let seed=20261230;const rnd=()=>{seed=Math.imul(seed^seed>>>15,seed|1);seed^=seed+Math.imul(seed^seed>>>7,seed|61);return((seed^seed>>>14)>>>0)/4294967296};
+const nz=new Uint8Array(512*512*4);{let a=12345;for(let i=0;i<nz.length;i++){a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;nz[i]=(t^t>>>14)>>>24}}
+const tN=tex(512,512,gl.RGBA8,gl.UNSIGNED_BYTE,nz,true,true);
+const fbo=(w,h)=>{const a=tex(w,h,gl.RGBA16F,gl.HALF_FLOAT,null,true),b=tex(w,h,gl.RGBA16F,gl.HALF_FLOAT,null,true),f=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,f);
+ gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,a,0);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT1,gl.TEXTURE_2D,b,0);gl.drawBuffers([gl.COLOR_ATTACHMENT0,gl.COLOR_ATTACHMENT1]);return{w,h,a,b,f}};
+const kill=o=>{if(o){gl.deleteTexture(o.a);gl.deleteTexture(o.b);gl.deleteFramebuffer(o.f)}};
+let G,tx=[],hi,lo,cur,V={x:0,y:0,z:.05},fit=1,cw=1,ch=1,needBake=1,dirty=1,lastMove=0,fly=null,sel=null;const cache={};
+const bind=(P,l)=>l.forEach(([n,t],i)=>{gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,t);gl.uniform1i(P.u(n),i)});
+function bake(o){const s=G.s;gl.useProgram(P1.p);gl.bindFramebuffer(gl.FRAMEBUFFER,o.f);gl.viewport(0,0,o.w,o.h);
+ bind(P1,[['tA',tx[0]],['tB',tx[1]],['tC',tx[2]],['tN',tN]]);const[x0,y0,x1,y1]=s.box;
+ gl.uniform2f(P1.u('uC'),V.x,V.y);gl.uniform2f(P1.u('uS'),cw*V.z/2,ch*V.z/2);gl.uniform1f(P1.u('uPx'),cw*V.z/o.w);
+ gl.uniform4f(P1.u('uB'),x0,y0,G.W*.055,G.H*.055);gl.uniform4f(P1.u('uCr'),...s.crack);gl.uniform2f(P1.u('uRoot'),G.rt,G.rb);
+ gl.uniform1f(P1.u('uL'),G.L);gl.uniform1f(P1.u('uHs'),G.L/Math.round(G.L/.19));gl.uniform1f(P1.u('uClosed'),G.cl?1:0);
+ gl.drawArrays(gl.TRIANGLES,0,3);cur=o;dirty=1}
+function show(){gl.useProgram(P2.p);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,cv.width,cv.height);bind(P2,[['t0',cur.a],['t1',cur.b]]);
+ const p=S.st*Math.PI/180;gl.uniform1f(P2.u('uP'),p);gl.uniform1f(P2.u('uA'),p+S.cr*Math.PI/180);gl.uniform1f(P2.u('uD'),S.d);gl.uniform1i(P2.u('uM'),S.m);
+ gl.uniform3fv(P2.u('uW'),WT.flat());gl.uniform1fv(P2.u('uLam'),LAM);gl.drawArrays(gl.TRIANGLES,0,3)}
+/* ---------- view ---------- */
+const dock=$('dock'),wide=()=>innerWidth>=900;
+function home(){const b=G.s.box,top=$('top').offsetHeight-4,hid=dock.hidden,bot=hid||wide()?20:$('panel').offsetHeight+18,rw=!hid&&wide()?390:0;
+ const side=S.lab?Math.min(170,(cw-rw)*.27):14,aw=cw-rw-side*2,ah=ch-top-bot,bw=b[2]-b[0]-2.4,bh=b[3]-b[1]-1.8;
+ const z=Math.max(bw/aw,bh/ah);fit=z;return{z,x:(b[0]+b[2])/2+rw/2*z,y:(b[1]+b[3])/2+.3+(top-bot)/2*z}}
+function go(t,quick){if(quick||still){V={...t};moved()}else fly={a:{...V},b:t,t:performance.now()}}
+const moved=()=>{needBake=1;lastMove=performance.now()};
+function clampV(){V.z=Math.max(.0004,Math.min(fit*1.6,V.z));const b=G.s.box;V.x=Math.max(b[0],Math.min(b[2]+8,V.x));V.y=Math.max(b[1]-4,Math.min(b[3]+4,V.y))}
+function size(){const r=cv.getBoundingClientRect();if(!r.width||!r.height)return;cw=r.width;ch=r.height;let k=Math.min(devicePixelRatio||1,2.5);k=Math.min(k,Math.sqrt(2.3e6/(cw*ch)));
+ cv.width=Math.round(cw*k);cv.height=Math.round(ch*k);kill(hi);kill(lo);hi=fbo(cv.width,cv.height);lo=fbo(Math.round(cv.width*.42),Math.round(cv.height*.42));
+ svg.setAttribute('viewBox',`0 0 ${cw} ${ch}`);if(G){go(home(),true)}}
+const toS=(x,y)=>[(x-V.x)/V.z+cw/2,ch/2-(y-V.y)/V.z],toW=(x,y)=>[V.x+(x-cw/2)*V.z,V.y-(y-ch/2)*V.z];
+function labels(){let o='';if(sel){const[x,y]=toS(...sel.p);o+=`<circle cx="${x}" cy="${y}" r="9" style="fill:none;stroke:#fff;stroke-width:2"/>`}
+ if(S.lab){const lim=wide()?cw-400:cw,top=$('top').offsetHeight+22,bot=dock.hidden||wide()?ch-20:dock.getBoundingClientRect().top-8,L=[[],[]];
+  ST.forEach(s=>{const p=s[3](G);if(!p)return;const[x,y]=toS(...p);if(x<4||x>lim-4||y<top||y>bot)return;L[x<lim/2?0:1].push({x,y,n:SHORT[s[0]]||s[0]})});
+  L.forEach((a,k)=>{a.sort((p,q)=>p.y-q.y);let y=top;a.forEach((e,i)=>{e.t=Math.max(y,Math.min(e.y,bot-(a.length-1-i)*24));y=e.t+24});
+   a.forEach(e=>{const X=k?lim-10:10,w=e.n.length*6.9+8;o+=`<line x1="${k?X-w:X+w}" y1="${e.t}" x2="${e.x}" y2="${e.y}"/><circle cx="${e.x}" cy="${e.y}" r="2.5"/><text x="${X}" y="${e.t+4.5}" text-anchor="${k?'end':'start'}">${e.n}</text>`})})}
+ svg.innerHTML=o}
+/* ---------- colour chart and point reading ---------- */
+const enc=c=>{c=Math.max(0,Math.min(1,c));return 255*(c<.0031?12.92*c:1.055*c**(1/2.4)-.055)};
+{const x=$('strip').firstChild.getContext('2d'),im=x.createImageData(512,1);for(let i=0;i<512;i++){const g=i/511*1800,c=[0,0,0];LAM.forEach((l,k)=>{const s=Math.sin(Math.PI*g/l)**2;c.forEach((_,q)=>c[q]+=WT[k][q]*s)});for(let q=0;q<3;q++)im.data[i*4+q]=enc(c[q]);im.data[i*4+3]=255}x.putImageData(im,0,0)}
+function read(){const m=$('mk');if(!sel||!sel.R){m.hidden=true;$('num').textContent=sel?'No birefringence':'';$('mt').textContent='Tap tissue to place it';return}
+ const g=sel.R*S.d,i=G.q(...sel.p);m.hidden=false;m.style.left=Math.min(100,g/18)+'%';$('mt').textContent=`Selected ${Math.round(g).toLocaleString()} nm`;
+ $('num').textContent=`Model Δn ${(sel.R/1000).toFixed(4)}, retardation ${Math.round(g).toLocaleString()} nm, order ${Math.floor(g/551)+1}`}
+function sample(p){if(needBake||cur!==hi)bake(hi);const[x,y]=toS(...p),k=cv.width/cw,b=new Float32Array(4*25);gl.bindFramebuffer(gl.FRAMEBUFFER,hi.f);gl.readBuffer(gl.COLOR_ATTACHMENT0);
+ const X=Math.round(x*k)-2,Y=Math.round((ch-y)*k)-2;if(X<0||Y<0||X+5>cv.width||Y+5>cv.height)return 0;gl.readPixels(X,Y,5,5,gl.RGBA,gl.FLOAT,b);let s=0;for(let i=0;i<25;i++)s+=Math.hypot(b[i*4],b[i*4+1]);return s/25}
+function card(n,en,t){$('cn').innerHTML=`${n}<small>${en}</small>`;$('ct').textContent=t;$('card').hidden=false;$('list').hidden=true;press()}
+function pick(p){const q=G.q(...p);if(q.dO>0){close();return}
+ const tc=G.cl?-1:.05+.57*Math.max(0,Math.min(1,(G.rt-p[1])/(G.rt-G.rb)))**1.6,k=q.dP<0?'p':q.dD>0?'e':-q.dR<tc?'c':(G.cl||p[1]>G.rt)?'d':'r',T=TI[k];
+ sel={p,R:k==='p'?0:sample(p)};card(T[0],T[1],ST[T[2]][2]);read();labels()}
+function close(){sel=null;$('card').hidden=true;read();labels()}
+/* ---------- controls ---------- */
+const MD=[['Crossed'],['Tint plate'],['Reflected'],['Bright']];
+$('mode').innerHTML=MD.map((m,i)=>`<button data-i="${i}">${m[0]}</button>`).join('');
+$('spec').innerHTML=Object.entries(SP).map(([k,s])=>`<button data-k="${k}">${s.n}</button>`).join('');
+function press(){const p=(e,v)=>e.setAttribute('aria-pressed',v);[...$('mode').children].forEach((b,i)=>p(b,i===S.m));[...$('spec').children].forEach(b=>p(b,b.dataset.k===S.sp));
+ p($('bAuto'),S.auto);p($('bLab'),S.lab);p($('bMore'),S.more);p($('bList'),!$('list').hidden);$('more').hidden=!S.more;
+ const R=['stage','stage','cross','thick'].map(i=>$(i).parentNode)[S.m],q=$('more');if(R!==q.previousElementSibling){q.before(R);['thick','cross','stage'].forEach(i=>{const e=$(i).parentNode;if(e!==R)q.prepend(e)})}}
+function vals(){$('stage').value=S.st;$('cross').value=S.cr;$('thick').value=S.d;$('o1').textContent=Math.round(S.st)+'°';$('o2').textContent=S.cr+'°';$('o3').textContent=S.d+' µm'}
+$('mode').onclick=e=>{const b=e.target.closest('button');if(b){S.m=+b.dataset.i;dirty=1;press()}};
+$('spec').onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.k!==S.sp){S.sp=b.dataset.k;load()}};
+$('stage').oninput=e=>{S.st=+e.target.value;S.auto=false;dirty=1;vals();press()};
+$('cross').oninput=e=>{S.cr=+e.target.value;dirty=1;vals()};
+$('thick').oninput=e=>{S.d=+e.target.value;dirty=1;vals();read()};
+$('bAuto').onclick=()=>{S.auto=!S.auto;press()};
+$('bLab').onclick=()=>{S.lab=!S.lab;press();if(V.z>fit*.7)go(home());else labels()};
+$('bMore').onclick=()=>{S.more=!S.more;const a=V.z>fit*.7;press();if(a)go(home())};
+$('bFit').onclick=()=>{close();go(home())};
+$('x').onclick=close;
+const ui=h=>{dock.hidden=h;$('top').style.visibility=h?'hidden':'';$('back').hidden=!h;if(V.z>fit*.7)go(home());labels()};
+$('bHide').onclick=()=>{close();$('list').hidden=true;ui(true)};$('back').onclick=()=>{ui(false);press()};
+$('bList').onclick=()=>{const l=$('list');l.hidden=!l.hidden;$('card').hidden=true;l.innerHTML=ST.map((s,i)=>s[3](G)?`<button data-i="${i}">${s[0]}<small>${s[1]}</small></button>`:'').join('');press()};
+$('list').onclick=e=>{const b=e.target.closest('button');if(!b)return;const s=ST[+b.dataset.i],p=s[3](G);card(s[0],s[1],s[2]);
+ const rw=wide()?390:0,top=$('top').offsetHeight,bot=wide()?0:dock.offsetHeight,z=s[4]*2/(cw-rw);sel={p,R:0,want:1};read();$('num').textContent='';go({z,x:p[0]+rw/2*z,y:p[1]+(top-bot)/2*z})};
+/* pan, pinch, wheel, tap */
+const pt=new Map();let tap=null;
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);pt.set(e.pointerId,[e.clientX,e.clientY]);tap=pt.size===1?[e.clientX,e.clientY,performance.now()]:null;fly=null};
+cv.onpointermove=e=>{const o=pt.get(e.pointerId);if(!o)return;const n=[e.clientX,e.clientY];if(tap&&Math.hypot(n[0]-tap[0],n[1]-tap[1])>7)tap=null;if(tap)return;
+ if(pt.size===2){const q=[...pt].find(([k])=>k!==e.pointerId)[1],m0=[(o[0]+q[0])/2,(o[1]+q[1])/2],m=[(n[0]+q[0])/2,(n[1]+q[1])/2],w=toW(...m0);V.z*=Math.hypot(o[0]-q[0],o[1]-q[1])/Math.max(8,Math.hypot(n[0]-q[0],n[1]-q[1]));clampV();V.x=w[0]-(m[0]-cw/2)*V.z;V.y=w[1]+(m[1]-ch/2)*V.z}
+ else if(pt.size===1){V.x-=(n[0]-o[0])*V.z;V.y+=(n[1]-o[1])*V.z}
+ pt.set(e.pointerId,n);clampV();moved()};
+cv.onpointerup=cv.onpointercancel=e=>{pt.delete(e.pointerId);if(tap&&e.type==='pointerup'&&performance.now()-tap[2]<500){if(!$('list').hidden){$('list').hidden=true;press()}else pick(toW(e.clientX,e.clientY))}tap=null};
+cv.addEventListener('wheel',e=>{e.preventDefault();const w=toW(e.clientX,e.clientY);V.z*=Math.exp(e.deltaY*.0016);clampV();V.x=w[0]-(e.clientX-cw/2)*V.z;V.y=w[1]+(e.clientY-ch/2)*V.z;fly=null;moved()},{passive:false});
+/* ---------- loop ---------- */
+let prev=0,tick=0;
+function frame(t){requestAnimationFrame(frame);if(!G||!hi)return;const dt=Math.min(.1,(t-prev)/1000);prev=t;
+ if(fly){const k=Math.min(1,(performance.now()-fly.t)/900),s=k*k*(3-2*k),{a,b}=fly;V.z=a.z*(b.z/a.z)**s;const m=Math.abs(b.z-a.z)<1e-9?s:(V.z-a.z)/(b.z-a.z);V.x=a.x+(b.x-a.x)*m;V.y=a.y+(b.y-a.y)*m;moved();if(k>=1)fly=null}
+ if(needBake){const rest=performance.now()-lastMove>130&&!fly&&!pt.size||needBake===2;if(rest){bake(hi);needBake=0;if(sel?.want){sel.R=sample(sel.p);sel.want=0;read()}}else bake(lo);labels()}
+ if(S.auto&&S.m<2){S.st=(S.st+dt*9)%180;dirty=1;if(++tick%6===0)vals()}
+ if(dirty){show();dirty=0}}
+function load(){$('wait').hidden=false;press();sel=null;$('card').hidden=true;$('list').hidden=true;
+ setTimeout(()=>{G=cache[S.sp]??=build(SP[S.sp]);tx.forEach(t=>gl.deleteTexture(t));gl.pixelStorei(gl.UNPACK_ALIGNMENT,4);
+  tx=[tex(G.W,G.H,gl.RGBA16F,gl.FLOAT,G.A,true),tex(G.W,G.H,gl.RGBA32F,gl.FLOAT,G.B,false),tex(G.W,G.H,gl.RGBA16F,gl.FLOAT,G.C,true)];
+  go(home(),true);needBake=2;read();$('wait').hidden=true},30)}
+vals();press();size();const ro=new ResizeObserver(size);ro.observe(cv);load();requestAnimationFrame(frame);
+}
+}
+</script></body></html>
